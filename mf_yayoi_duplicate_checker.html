@@ -1,0 +1,1250 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MF・弥生 CSV重複チェック</title>
+  <style>
+    :root {
+      --ink: #17212b;
+      --muted: #637083;
+      --line: #d8e0ea;
+      --soft: #f4f7fb;
+      --panel: #ffffff;
+      --blue: #22577a;
+      --blue-2: #1a4260;
+      --green: #2f6f4e;
+      --red: #b42318;
+      --amber: #a65f00;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Arial, "Meiryo", sans-serif;
+      color: var(--ink);
+      background: #eef3f8;
+      font-size: 14px;
+    }
+    header {
+      background: #173b57;
+      color: #fff;
+      padding: 18px 28px;
+      border-bottom: 4px solid #2f6f4e;
+    }
+    header h1 {
+      margin: 0;
+      font-size: 21px;
+      letter-spacing: 0;
+    }
+    header p {
+      margin: 5px 0 0;
+      color: #d9e7f1;
+      font-size: 12px;
+    }
+    main {
+      width: min(1220px, calc(100% - 32px));
+      margin: 22px auto 36px;
+    }
+    .drop-zone {
+      background: var(--panel);
+      border: 3px dashed #2c6f95;
+      border-radius: 8px;
+      padding: 34px 22px;
+      text-align: center;
+      cursor: pointer;
+      box-shadow: 0 1px 4px rgba(20, 39, 63, .08);
+    }
+    .drop-zone.drag {
+      background: #e8f3fb;
+      border-color: var(--blue-2);
+    }
+    .drop-title {
+      color: var(--blue);
+      font-weight: 700;
+      font-size: 17px;
+      margin-bottom: 5px;
+    }
+    .drop-sub {
+      color: var(--muted);
+      font-size: 12px;
+    }
+    input[type="file"] { display: none; }
+    .button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      border: 0;
+      border-radius: 6px;
+      padding: 9px 18px;
+      background: var(--blue);
+      color: #fff;
+      font-weight: 700;
+      cursor: pointer;
+      min-height: 36px;
+    }
+    .button:hover { background: var(--blue-2); }
+    .button.secondary {
+      background: #e2e8f0;
+      color: #283545;
+    }
+    .button.secondary:hover { background: #d0d8e2; }
+    .button.green {
+      background: var(--green);
+    }
+    .button.green:hover { background: #245a3e; }
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      align-items: center;
+    }
+    .file-list,
+    .settings,
+    .status,
+    .summary,
+    .table-box {
+      background: var(--panel);
+      border-radius: 8px;
+      box-shadow: 0 1px 4px rgba(20, 39, 63, .08);
+    }
+    .file-list,
+    .settings {
+      margin-top: 14px;
+      padding: 15px 18px;
+    }
+    .file-list.hidden,
+    .status.hidden,
+    .summary.hidden,
+    .results.hidden { display: none; }
+    h2 {
+      margin: 0 0 10px;
+      color: var(--blue);
+      font-size: 14px;
+    }
+    .file-item {
+      display: grid;
+      grid-template-columns: 1fr auto auto;
+      gap: 10px;
+      align-items: center;
+      background: var(--soft);
+      border: 1px solid #e1e8f0;
+      border-radius: 6px;
+      margin: 6px 0;
+      padding: 8px 10px;
+    }
+    .file-meta {
+      color: var(--muted);
+      font-size: 12px;
+      white-space: nowrap;
+    }
+    .file-remove {
+      border: 0;
+      background: transparent;
+      color: var(--red);
+      font-weight: 700;
+      cursor: pointer;
+      font-size: 16px;
+    }
+    .setting-line {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 18px;
+      align-items: center;
+      padding: 8px 0;
+      border-bottom: 1px solid #edf1f5;
+    }
+    .setting-line:last-child { border-bottom: 0; }
+    .setting-label {
+      color: var(--muted);
+      font-size: 12px;
+      min-width: 100px;
+    }
+    label {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    select,
+    .search {
+      border: 1px solid #c7d1dc;
+      border-radius: 6px;
+      padding: 8px 10px;
+      min-height: 34px;
+      background: #fff;
+      color: var(--ink);
+      font: inherit;
+    }
+    .actions { margin-top: 14px; }
+    .status {
+      margin: 14px 0;
+      padding: 11px 15px;
+      border-left: 4px solid var(--blue);
+      color: #1f3346;
+    }
+    .status.err {
+      border-left-color: var(--red);
+      color: var(--red);
+    }
+    .status.ok {
+      border-left-color: var(--green);
+    }
+    .summary {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(120px, 1fr));
+      gap: 1px;
+      overflow: hidden;
+      margin-bottom: 14px;
+      border: 1px solid #e3e9f0;
+    }
+    .metric {
+      padding: 13px 14px;
+      background: #fff;
+      min-height: 76px;
+    }
+    .metric .label {
+      color: var(--muted);
+      font-size: 12px;
+      margin-bottom: 5px;
+    }
+    .metric .value {
+      font-size: 22px;
+      font-weight: 700;
+    }
+    .metric.red .value { color: var(--red); }
+    .metric.green .value { color: var(--green); }
+    .metric.amber .value { color: var(--amber); }
+    .note {
+      background: #fff8e6;
+      border: 1px solid #f0d79b;
+      color: #5d4500;
+      border-radius: 8px;
+      padding: 10px 13px;
+      margin-bottom: 14px;
+      line-height: 1.7;
+      font-size: 13px;
+    }
+    .tabs {
+      display: flex;
+      gap: 4px;
+      margin-top: 12px;
+    }
+    .tab {
+      border: 0;
+      background: #dbe7f1;
+      color: var(--blue);
+      padding: 9px 18px;
+      font-weight: 700;
+      border-radius: 7px 7px 0 0;
+      cursor: pointer;
+    }
+    .tab.active {
+      background: #fff;
+      color: var(--ink);
+    }
+    .table-box {
+      border-radius: 0 8px 8px 8px;
+      padding: 16px;
+      margin-bottom: 24px;
+    }
+    .table-head {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .table-head h2 { margin: 0; }
+    .scroll {
+      overflow: auto;
+      max-height: 520px;
+      border: 1px solid #e0e6ee;
+      border-radius: 6px;
+    }
+    table {
+      width: 100%;
+      min-width: 1020px;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    th {
+      position: sticky;
+      top: 0;
+      background: #173b57;
+      color: #fff;
+      padding: 8px 9px;
+      text-align: left;
+      white-space: nowrap;
+      z-index: 1;
+    }
+    td {
+      border-bottom: 1px solid #edf1f5;
+      padding: 7px 9px;
+      background: #fff;
+      vertical-align: top;
+      white-space: nowrap;
+    }
+    tr:nth-child(even) td { background: #f8fbfe; }
+    .tc { text-align: center; }
+    .tr { text-align: right; font-weight: 700; }
+    .desc {
+      max-width: 310px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .badge {
+      display: inline-block;
+      border-radius: 999px;
+      padding: 2px 8px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .badge-mf { background: #e8f3fb; color: var(--blue); }
+    .badge-yayoi { background: #e9f7ef; color: var(--green); }
+    .badge-generic { background: #eceff3; color: #4b5563; }
+    .badge-del { background: #fee4e2; color: var(--red); }
+    .badge-keep { background: #e8f3fb; color: var(--blue); }
+    .badge-strong { background: #fee4e2; color: var(--red); }
+    .badge-review { background: #fff2cc; color: var(--amber); }
+    .badge-low { background: #eceff3; color: #4b5563; }
+    .hidden { display: none; }
+    @media (max-width: 820px) {
+      main { width: calc(100% - 20px); }
+      header { padding: 15px 18px; }
+      .summary { grid-template-columns: repeat(2, minmax(120px, 1fr)); }
+      .file-item { grid-template-columns: 1fr auto; }
+      .file-meta { grid-column: 1 / -1; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>MF・弥生 CSV重複チェック</h1>
+    <p>マネーフォワードと弥生会計のCSVを同じ画面で確認できます</p>
+  </header>
+
+  <main>
+    <div class="drop-zone" id="dropZone">
+      <div class="drop-title">CSVファイルをここにドロップ</div>
+      <div class="drop-sub">複数ファイル、UTF-8、Shift-JISに対応</div>
+      <div style="margin-top:14px">
+        <label class="button" for="fileInput">ファイルを選択</label>
+        <input type="file" id="fileInput" accept=".csv,text/csv" multiple>
+      </div>
+    </div>
+
+    <section class="file-list hidden" id="fileList">
+      <h2>読み込み予定ファイル</h2>
+      <div id="fileItems"></div>
+    </section>
+
+    <section class="settings">
+      <h2>チェック設定</h2>
+      <div class="setting-line">
+        <span class="setting-label">判定単位</span>
+        <select id="mode">
+          <option value="journal" selected>仕訳単位</option>
+          <option value="credit">貸方金額のみ</option>
+          <option value="debit">借方金額のみ</option>
+          <option value="both">借方・貸方を別々に確認</option>
+        </select>
+      </div>
+      <div class="setting-line">
+        <span class="setting-label">必須条件</span>
+        <label><input type="checkbox" checked disabled> 日付</label>
+        <label><input type="checkbox" checked disabled> 金額</label>
+      </div>
+      <div class="setting-line">
+        <span class="setting-label">追加条件</span>
+        <label><input type="checkbox" id="useDesc" checked> 摘要</label>
+        <label><input type="checkbox" id="useDebitAccount"> 借方科目</label>
+        <label><input type="checkbox" id="useCreditAccount"> 貸方科目</label>
+        <label><input type="checkbox" id="useSubAccount"> 補助科目</label>
+        <label><input type="checkbox" id="useTax"> 税区分</label>
+      </div>
+      <div class="setting-line">
+        <span class="setting-label">表記ゆれ</span>
+        <label><input type="checkbox" id="normalizeText" checked> 摘要・科目の空白や全角半角をそろえる</label>
+      </div>
+      <div class="actions row">
+        <button class="button green" id="runBtn">チェック実行</button>
+        <button class="button secondary" id="clearBtn">クリア</button>
+      </div>
+    </section>
+
+    <div class="status hidden" id="status"></div>
+
+    <section class="summary hidden" id="summary">
+      <div class="metric"><div class="label">読込行数</div><div class="value" id="mRows">-</div></div>
+      <div class="metric"><div class="label">対象件数</div><div class="value" id="mTargets">-</div></div>
+      <div class="metric red"><div class="label">重複グループ</div><div class="value" id="mGroups">-</div></div>
+      <div class="metric red"><div class="label">削除濃厚</div><div class="value" id="mStrong">-</div></div>
+      <div class="metric amber"><div class="label">要確認・低優先</div><div class="value" id="mReview">-</div></div>
+      <div class="metric green"><div class="label">削除濃厚合計</div><div class="value" id="mStrongAmount">-</div></div>
+    </section>
+
+    <div class="results hidden" id="results">
+      <div class="note">
+        「削除濃厚」は、同日・同額・摘要一致の中でも、現金払いと未払金/カード払いが混在しているものを優先表示します。銀行手数料や駐車料金など、同じ支払方法で複数回発生し得るものは低優先にしています。
+      </div>
+      <div class="tabs">
+        <button class="tab active" data-tab="delete">削除候補一覧</button>
+        <button class="tab" data-tab="group">重複グループ一覧</button>
+        <button class="tab" data-tab="file">ファイル判定</button>
+      </div>
+
+      <section class="table-box" id="tabDelete">
+        <div class="table-head">
+          <h2 id="deleteTitle">削除候補一覧</h2>
+          <div class="row">
+            <input class="search" id="deleteSearch" type="search" placeholder="摘要・取引No・科目で検索">
+            <button class="button" id="exportDeleteBtn">削除候補CSV</button>
+          </div>
+        </div>
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>優先度</th><th>処理</th><th>グループ</th><th>形式</th><th>ファイル</th><th>CSV行</th>
+                <th>取引No</th><th>日付</th><th>支払方法</th><th>借方科目</th><th>貸方科目</th>
+                <th>摘要</th><th>金額</th><th>税区分</th><th>重複数</th><th>理由</th>
+              </tr>
+            </thead>
+            <tbody id="deleteBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="table-box hidden" id="tabGroup">
+        <div class="table-head">
+          <h2 id="groupTitle">重複グループ一覧</h2>
+          <input class="search" id="groupSearch" type="search" placeholder="摘要・科目で検索">
+        </div>
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>優先度</th><th>グループ</th><th>日付</th><th>金額</th><th>重複数</th>
+                <th>削除候補</th><th>削除候補合計</th><th>支払方法</th><th>借方科目</th><th>貸方科目</th><th>摘要</th><th>理由</th><th>取引No一覧</th>
+              </tr>
+            </thead>
+            <tbody id="groupBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="table-box hidden" id="tabFile">
+        <div class="table-head">
+          <h2>ファイル判定</h2>
+          <button class="button secondary" id="exportGroupBtn">グループCSV</button>
+        </div>
+        <div class="scroll">
+          <table style="min-width:760px">
+            <thead>
+              <tr>
+                <th>ファイル</th><th>判定形式</th><th>読込行数</th><th>対象行数</th><th>主な列</th><th>不足している主な列</th>
+              </tr>
+            </thead>
+            <tbody id="fileBody"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+  "use strict";
+
+  const state = {
+    files: [],
+    rawRows: [],
+    entries: [],
+    deleteRows: [],
+    groupRows: [],
+    fileStats: []
+  };
+
+  const FIELD_ALIASES = {
+    txNo: ["取引No", "取引Ｎｏ", "取引No.", "伝票No", "伝票No.", "伝票番号", "仕訳番号", "番号", "No", "No."],
+    date: ["取引日", "取引日付", "日付", "発生日", "起票日"],
+    debitAccount: ["借方勘定科目", "借方科目", "勘定科目"],
+    debitSub: ["借方補助科目", "借方補助"],
+    debitAmount: ["借方金額", "借方金額(円)", "借方金額（円）", "入金金額"],
+    debitTax: ["借方税区分", "税区分"],
+    creditAccount: ["貸方勘定科目", "貸方科目", "相手勘定科目"],
+    creditSub: ["貸方補助科目", "貸方補助", "相手補助科目"],
+    creditAmount: ["貸方金額", "貸方金額(円)", "貸方金額（円）", "出金金額"],
+    creditTax: ["貸方税区分", "税区分"],
+    desc: ["摘要", "摘要欄", "内容", "明細", "取引内容", "メモ", "仕訳メモ", "備考"],
+    amount: ["金額", "金額(円)", "金額（円）", "取引金額"],
+    tax: ["税区分", "借方税区分", "貸方税区分"]
+  };
+
+  const dropZone = document.getElementById("dropZone");
+  const fileInput = document.getElementById("fileInput");
+
+  dropZone.addEventListener("dragover", ev => {
+    ev.preventDefault();
+    dropZone.classList.add("drag");
+  });
+  dropZone.addEventListener("dragleave", () => dropZone.classList.remove("drag"));
+  dropZone.addEventListener("drop", ev => {
+    ev.preventDefault();
+    dropZone.classList.remove("drag");
+    addFiles([...ev.dataTransfer.files]);
+  });
+  dropZone.addEventListener("click", ev => {
+    if (ev.target.tagName !== "LABEL") fileInput.click();
+  });
+  fileInput.addEventListener("change", ev => {
+    addFiles([...ev.target.files]);
+    fileInput.value = "";
+  });
+  document.getElementById("runBtn").addEventListener("click", runCheck);
+  document.getElementById("clearBtn").addEventListener("click", clearAll);
+  document.getElementById("exportDeleteBtn").addEventListener("click", () => exportCSV("delete"));
+  document.getElementById("exportGroupBtn").addEventListener("click", () => exportCSV("group"));
+  document.getElementById("deleteSearch").addEventListener("input", renderDeleteRows);
+  document.getElementById("groupSearch").addEventListener("input", renderGroupRows);
+  document.querySelectorAll(".tab").forEach(btn => {
+    btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+  });
+
+  function addFiles(files) {
+    files.forEach(file => {
+      const name = file.name || "";
+      if (!name.toLowerCase().endsWith(".csv")) return;
+      if (!state.files.some(existing => existing.name === file.name && existing.size === file.size)) {
+        state.files.push(file);
+      }
+    });
+    renderFileList();
+  }
+
+  function renderFileList() {
+    const box = document.getElementById("fileList");
+    const items = document.getElementById("fileItems");
+    if (!state.files.length) {
+      box.classList.add("hidden");
+      items.innerHTML = "";
+      return;
+    }
+    box.classList.remove("hidden");
+    items.innerHTML = state.files.map((file, i) => `
+      <div class="file-item">
+        <div>${escapeHtml(file.name)}</div>
+        <div class="file-meta">${formatNumber(Math.round(file.size / 1024))} KB</div>
+        <button class="file-remove" title="削除" onclick="removeFile(${i})">x</button>
+      </div>
+    `).join("");
+  }
+
+  window.removeFile = function removeFile(i) {
+    state.files.splice(i, 1);
+    renderFileList();
+  };
+
+  function clearAll() {
+    state.files = [];
+    state.rawRows = [];
+    state.entries = [];
+    state.deleteRows = [];
+    state.groupRows = [];
+    state.fileStats = [];
+    renderFileList();
+    ["status", "summary", "results"].forEach(id => document.getElementById(id).classList.add("hidden"));
+  }
+
+  async function runCheck() {
+    if (!state.files.length) {
+      showStatus("CSVファイルを選択してください。", "err");
+      return;
+    }
+    showStatus("読み込み中です。", "");
+    state.rawRows = [];
+    state.entries = [];
+    state.deleteRows = [];
+    state.groupRows = [];
+    state.fileStats = [];
+
+    try {
+      for (const file of state.files) {
+        const text = await readFile(file);
+        const parsed = parseCSV(text);
+        const mapped = mapRows(parsed, file.name);
+        state.rawRows.push(...mapped.rows);
+        state.fileStats.push(mapped.fileStat);
+      }
+      analyze();
+    } catch (err) {
+      showStatus("読み込みに失敗しました: " + err.message, "err");
+    }
+  }
+
+  async function readFile(file) {
+    const buffer = await file.arrayBuffer();
+    const bytes = new Uint8Array(buffer);
+    let text = new TextDecoder("utf-8").decode(bytes);
+    const badChars = (text.match(/\uFFFD/g) || []).length;
+    if (badChars > 5) {
+      try {
+        text = new TextDecoder("shift_jis").decode(bytes);
+      } catch (_) {
+        text = await readFileAsText(file, "Shift-JIS");
+      }
+    }
+    return text.replace(/^\uFEFF/, "");
+  }
+
+  function readFileAsText(file, encoding) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = ev => resolve(ev.target.result);
+      reader.onerror = reject;
+      reader.readAsText(file, encoding);
+    });
+  }
+
+  function parseCSV(text) {
+    const rows = [];
+    let row = [];
+    let cell = "";
+    let quoted = false;
+    for (let i = 0; i < text.length; i++) {
+      const ch = text[i];
+      if (quoted) {
+        if (ch === '"') {
+          if (text[i + 1] === '"') {
+            cell += '"';
+            i++;
+          } else {
+            quoted = false;
+          }
+        } else {
+          cell += ch;
+        }
+      } else {
+        if (ch === '"') {
+          quoted = true;
+        } else if (ch === ",") {
+          row.push(cell);
+          cell = "";
+        } else if (ch === "\n") {
+          row.push(cell);
+          rows.push(row);
+          row = [];
+          cell = "";
+        } else if (ch !== "\r") {
+          cell += ch;
+        }
+      }
+    }
+    if (cell.length || row.length) {
+      row.push(cell);
+      rows.push(row);
+    }
+    const nonEmpty = rows.filter(r => r.some(v => String(v || "").trim() !== ""));
+    if (nonEmpty.length < 2) return { headers: [], rows: [] };
+    const headerInfo = findHeaderRow(nonEmpty);
+    const headers = headerInfo.headers;
+    const dataRows = nonEmpty.slice(headerInfo.index + 1).map((values, i) => {
+      const rowValues = headerInfo.hasMarkerColumn && String(values[0] || "").startsWith("[") ? values.slice(1) : values;
+      const obj = {};
+      headers.forEach((h, idx) => obj[h] = String(rowValues[idx] || "").trim());
+      obj.__csvRow = headerInfo.index + i + 2;
+      return obj;
+    });
+    return { headers, rows: dataRows };
+  }
+
+  function findHeaderRow(rows) {
+    let bestIndex = 0;
+    let bestScore = -1;
+    rows.forEach((row, i) => {
+      const values = row.map(v => String(v || "").trim().replace(/^\uFEFF/, ""));
+      const joined = values.map(normalizeHeader).join("|");
+      let score = 0;
+      if (values[0] === "[表題行]") score += 20;
+      if (joined.includes("日付") || joined.includes("取引日") || joined.includes("取引日付")) score += 4;
+      if (joined.includes("借方金額") || joined.includes("貸方金額") || joined.includes("金額")) score += 4;
+      if (joined.includes("摘要")) score += 3;
+      if (joined.includes("借方勘定科目") || joined.includes("貸方勘定科目")) score += 3;
+      if (score > bestScore) {
+        bestScore = score;
+        bestIndex = i;
+      }
+    });
+    const rawHeaders = rows[bestIndex].map(h => String(h || "").trim().replace(/^\uFEFF/, ""));
+    const hasMarkerColumn = rawHeaders[0] === "[表題行]";
+    return {
+      index: bestIndex,
+      hasMarkerColumn,
+      headers: hasMarkerColumn ? rawHeaders.slice(1) : rawHeaders
+    };
+  }
+
+  function mapRows(parsed, fileName) {
+    const headers = parsed.headers;
+    const format = detectFormat(headers);
+    const idx = {};
+    Object.keys(FIELD_ALIASES).forEach(key => idx[key] = findHeader(headers, FIELD_ALIASES[key]));
+    const rows = parsed.rows.map(row => ({
+      fileName,
+      format,
+      csvRow: row.__csvRow,
+      txNo: get(row, idx.txNo),
+      date: normalizeDate(get(row, idx.date)),
+      rawDate: get(row, idx.date),
+      debitAccount: get(row, idx.debitAccount),
+      debitSub: get(row, idx.debitSub),
+      creditAccount: get(row, idx.creditAccount),
+      creditSub: get(row, idx.creditSub),
+      desc: get(row, idx.desc),
+      debitAmount: parseAmount(get(row, idx.debitAmount)),
+      creditAmount: parseAmount(get(row, idx.creditAmount)),
+      genericAmount: parseAmount(get(row, idx.amount)),
+      debitTax: get(row, idx.debitTax),
+      creditTax: get(row, idx.creditTax),
+      tax: get(row, idx.tax),
+      raw: row
+    }));
+    const present = Object.entries(idx).filter(([, h]) => h).map(([, h]) => h);
+    const requiredMissing = [];
+    if (!idx.date) requiredMissing.push("日付");
+    if (!idx.debitAmount && !idx.creditAmount && !idx.amount) requiredMissing.push("金額");
+    if (!idx.desc) requiredMissing.push("摘要");
+    return {
+      rows,
+      fileStat: {
+        fileName,
+        format,
+        rowCount: rows.length,
+        targetCount: 0,
+        present: [...new Set(present)].join(" / "),
+        missing: requiredMissing.join(" / ") || "-"
+      }
+    };
+  }
+
+  function analyze() {
+    const mode = document.getElementById("mode").value;
+    state.entries = [];
+
+    state.rawRows.forEach(row => {
+      const entries = makeEntries(row, mode);
+      state.entries.push(...entries);
+    });
+    state.fileStats.forEach(stat => {
+      stat.targetCount = state.entries.filter(e => e.fileName === stat.fileName).length;
+    });
+
+    if (!state.entries.length) {
+      showStatus("対象データが見つかりません。列名またはチェック設定を確認してください。", "err");
+      renderFileStats();
+      document.getElementById("results").classList.remove("hidden");
+      switchTab("file");
+      return;
+    }
+
+    const groups = new Map();
+    state.entries.forEach(entry => {
+      const key = makeKey(entry);
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(entry);
+    });
+
+    const duplicateGroups = [];
+    const seenGroupSignatures = new Set();
+    [...groups.values()].filter(g => g.length > 1).forEach(group => addDuplicateGroup(duplicateGroups, seenGroupSignatures, group));
+
+    const cashCardGroups = new Map();
+    state.entries.forEach(entry => {
+      const kind = classifyPaymentKind(entry);
+      if (kind !== "cash" && kind !== "card") return;
+      const key = makePaymentMismatchKey(entry);
+      if (!key) return;
+      if (!cashCardGroups.has(key)) cashCardGroups.set(key, []);
+      cashCardGroups.get(key).push(entry);
+    });
+    [...cashCardGroups.values()]
+      .filter(group => group.length > 1 && hasMixedCashCard(group))
+      .forEach(group => addDuplicateGroup(duplicateGroups, seenGroupSignatures, group));
+
+    duplicateGroups.sort((a, b) => compareEntry(a[0], b[0]));
+
+    state.deleteRows = [];
+    state.groupRows = [];
+    duplicateGroups.forEach((group, idx) => {
+      group.sort(compareEntry);
+      const groupNo = idx + 1;
+      const judgement = judgeGroup(group);
+      const keepEntry = pickKeepEntry(group, judgement);
+      group.forEach(entry => {
+        entry.groupNo = groupNo;
+        entry.groupCount = group.length;
+        entry.priority = judgement.priority;
+        entry.priorityRank = judgement.rank;
+        entry.priorityClass = judgement.className;
+        entry.reason = judgement.reason;
+        entry.paymentKind = paymentKindLabel(classifyPaymentKind(entry));
+        entry.action = entry === keepEntry ? "残す候補" : "削除候補";
+      });
+      const deletes = group.filter(entry => entry !== keepEntry);
+      state.deleteRows.push(...deletes);
+      const first = group[0];
+      state.groupRows.push({
+        groupNo,
+        priority: judgement.priority,
+        priorityRank: judgement.rank,
+        priorityClass: judgement.className,
+        reason: judgement.reason,
+        date: first.date,
+        amount: first.amount,
+        count: group.length,
+        deleteCount: deletes.length,
+        deleteAmount: first.amount * deletes.length,
+        debitAccount: first.debitAccount,
+        creditAccount: first.creditAccount,
+        desc: first.desc,
+        paymentKinds: [...new Set(group.map(entry => paymentKindLabel(classifyPaymentKind(entry))))].join(" / "),
+        txNos: group.map(e => e.txNo || `行${e.csvRow}`).join(", ")
+      });
+    });
+    state.deleteRows.sort((a, b) => a.priorityRank - b.priorityRank || compareEntry(a, b));
+    state.groupRows.sort((a, b) => a.priorityRank - b.priorityRank || String(a.date).localeCompare(String(b.date)) || a.amount - b.amount);
+
+    const totalDeleteAmount = state.deleteRows.reduce((sum, row) => sum + row.amount, 0);
+    const strongRows = state.deleteRows.filter(row => row.priority === "削除濃厚");
+    const strongAmount = strongRows.reduce((sum, row) => sum + row.amount, 0);
+    setText("mRows", formatNumber(state.rawRows.length));
+    setText("mTargets", formatNumber(state.entries.length));
+    setText("mGroups", formatNumber(state.groupRows.length));
+    setText("mStrong", formatNumber(strongRows.length));
+    setText("mReview", formatNumber(state.deleteRows.length - strongRows.length));
+    setText("mStrongAmount", "¥" + formatNumber(strongAmount));
+    setText("deleteTitle", `削除候補一覧（削除濃厚 ${formatNumber(strongRows.length)}件 / 濃厚合計 ¥${formatNumber(strongAmount)}）`);
+    setText("groupTitle", `重複グループ一覧（${formatNumber(state.groupRows.length)}グループ）`);
+
+    document.getElementById("summary").classList.remove("hidden");
+    document.getElementById("results").classList.remove("hidden");
+    renderDeleteRows();
+    renderGroupRows();
+    renderFileStats();
+    switchTab("delete");
+    showStatus(`チェック完了: 削除濃厚 ${formatNumber(strongRows.length)}件、要確認・低優先 ${formatNumber(state.deleteRows.length - strongRows.length)}件を検出しました。`, "ok");
+  }
+
+  function makeEntries(row, mode) {
+    const list = [];
+    const debitAmount = row.debitAmount || row.genericAmount;
+    const creditAmount = row.creditAmount || row.genericAmount;
+    if (mode === "debit" || mode === "both") {
+      if (debitAmount > 0) list.push(entryFromRow(row, "debit", debitAmount));
+    }
+    if (mode === "credit" || mode === "both") {
+      if (creditAmount > 0) list.push(entryFromRow(row, "credit", creditAmount));
+    }
+    if (mode === "journal") {
+      const amount = Math.max(row.debitAmount, row.creditAmount, row.genericAmount);
+      if (amount > 0) list.push(entryFromRow(row, "journal", amount));
+    }
+    return list.filter(e => e.date && e.amount > 0);
+  }
+
+  function entryFromRow(row, side, amount) {
+    return {
+      fileName: row.fileName,
+      format: row.format,
+      csvRow: row.csvRow,
+      txNo: row.txNo,
+      date: row.date,
+      rawDate: row.rawDate,
+      side,
+      sideLabel: side === "debit" ? "借方" : side === "credit" ? "貸方" : "仕訳",
+      amount,
+      debitAccount: row.debitAccount,
+      debitSub: row.debitSub,
+      creditAccount: row.creditAccount,
+      creditSub: row.creditSub,
+      desc: row.desc,
+      tax: side === "debit" ? (row.debitTax || row.tax) : side === "credit" ? (row.creditTax || row.tax) : (row.debitTax || row.creditTax || row.tax)
+    };
+  }
+
+  function classifyPaymentKind(entry) {
+    const credit = normalizeValue([entry.creditAccount, entry.creditSub].join(" "));
+    const debit = normalizeValue([entry.debitAccount, entry.debitSub].join(" "));
+    if (credit.includes("現金")) return "cash";
+    if (credit.includes("未払金") || credit.includes("未払費用") || credit.includes("カード") || credit.includes("クレ") || credit.includes("ｸﾚ") || credit.includes("amex") || credit.includes("アメックス") || credit.includes("visa") || credit.includes("jcb") || credit.includes("master")) return "card";
+    if (credit.includes("普通預金") || credit.includes("当座預金") || credit.includes("預金") || credit.includes("銀行")) return "bank";
+    if (debit.includes("現金")) return "cash-in";
+    if (debit.includes("普通預金") || debit.includes("当座預金") || debit.includes("預金") || debit.includes("銀行")) return "bank-in";
+    return "other";
+  }
+
+  function addDuplicateGroup(list, seen, group) {
+    const signature = groupSignature(group);
+    if (seen.has(signature)) return;
+    seen.add(signature);
+    list.push(group);
+  }
+
+  function groupSignature(group) {
+    return group
+      .map(entry => `${entry.fileName}:${entry.csvRow}:${entry.side}`)
+      .sort()
+      .join("|");
+  }
+
+  function makePaymentMismatchKey(entry) {
+    const debit = normalizeValue(entry.debitAccount);
+    if (!entry.date || !entry.amount || !debit) return "";
+    return ["支払方法違い", entry.date, entry.amount, debit].join("|");
+  }
+
+  function hasMixedCashCard(group) {
+    const kinds = new Set(group.map(classifyPaymentKind));
+    return kinds.has("cash") && kinds.has("card");
+  }
+
+  function paymentKindLabel(kind) {
+    return {
+      cash: "現金",
+      card: "未払金/カード",
+      bank: "銀行",
+      "cash-in": "現金入金",
+      "bank-in": "銀行入金",
+      other: "その他"
+    }[kind] || "その他";
+  }
+
+  function judgeGroup(group) {
+    const kinds = new Set(group.map(classifyPaymentKind));
+    const hasCash = kinds.has("cash");
+    const hasCard = kinds.has("card");
+    const hasBankOnly = [...kinds].every(kind => kind === "bank" || kind === "bank-in");
+    const desc = normalizeValue(group[0]?.desc || "");
+    const descs = new Set(group.map(entry => normalizeValue(entry.desc)).filter(Boolean));
+    const debitAccounts = new Set(group.map(entry => normalizeValue(entry.debitAccount)).filter(Boolean));
+    const creditAccounts = new Set(group.map(entry => normalizeValue(entry.creditAccount)).filter(Boolean));
+    const recurringWord = /(駐車|駐輪|パーキング|parking|手数料|振込|atm|銀行|送料|切手|郵便|高速|通行料)/i.test(desc);
+
+    if (hasCash && hasCard) {
+      const accountNote = debitAccounts.size <= 1 ? "借方科目も一致" : "借方科目は異なるため要確認";
+      const descNote = descs.size <= 1 ? "摘要一致" : "摘要は異なる";
+      return {
+        priority: "削除濃厚",
+        rank: debitAccounts.size <= 1 ? 1 : 2,
+        className: debitAccounts.size <= 1 ? "strong" : "review",
+        reason: `現金払いと未払金/カード払いが同日・同額で混在（${accountNote}、${descNote}）`
+      };
+    }
+    if (recurringWord || hasBankOnly) {
+      return {
+        priority: "低優先",
+        rank: 4,
+        className: "low",
+        reason: "駐車料金・銀行手数料など、同日同額でも複数回発生し得る内容"
+      };
+    }
+    if (creditAccounts.size === 1 && debitAccounts.size === 1) {
+      return {
+        priority: "要確認",
+        rank: 3,
+        className: "review",
+        reason: "同じ支払方法・同じ科目の重複。実際に複数回の取引か確認"
+      };
+    }
+    return {
+      priority: "要確認",
+      rank: 3,
+      className: "review",
+      reason: "同日・同額・同摘要だが、支払方法の決め手が弱い"
+    };
+  }
+
+  function pickKeepEntry(group, judgement) {
+    if (judgement.priority === "削除濃厚") {
+      const cardEntry = group.find(entry => classifyPaymentKind(entry) === "card");
+      if (cardEntry) return cardEntry;
+    }
+    return group[0];
+  }
+
+  function makeKey(entry) {
+    const normalize = document.getElementById("normalizeText").checked;
+    const part = value => normalize ? normalizeValue(value) : String(value || "").trim();
+    const parts = [entry.side, entry.date, String(entry.amount)];
+    if (document.getElementById("useDesc").checked) parts.push(part(entry.desc));
+    if (document.getElementById("useDebitAccount").checked) parts.push(part(entry.debitAccount));
+    if (document.getElementById("useCreditAccount").checked) parts.push(part(entry.creditAccount));
+    if (document.getElementById("useSubAccount").checked) parts.push(part(entry.debitSub), part(entry.creditSub));
+    if (document.getElementById("useTax").checked) parts.push(part(entry.tax));
+    return parts.join("|");
+  }
+
+  function detectFormat(headers) {
+    const joined = headers.map(normalizeHeader).join("|");
+    const hasYayoi = joined.includes("識別フラグ") || joined.includes("伝票no") || joined.includes("決算");
+    const hasMF = joined.includes("取引no") || joined.includes("マネーフォワード") || joined.includes("mf仕訳タイプ");
+    const hasJournalColumns = joined.includes("借方勘定科目") || joined.includes("貸方勘定科目");
+    if (hasYayoi && hasJournalColumns) return "弥生会計";
+    if (hasMF && hasJournalColumns) return "マネーフォワード仕訳";
+    if (hasMF) return "マネーフォワード補助元帳";
+    return "汎用CSV";
+  }
+
+  function findHeader(headers, aliases) {
+    const normalized = headers.map(h => ({ raw: h, norm: normalizeHeader(h) }));
+    for (const alias of aliases) {
+      const needle = normalizeHeader(alias);
+      const exact = normalized.find(h => h.norm === needle);
+      if (exact) return exact.raw;
+    }
+    for (const alias of aliases) {
+      const needle = normalizeHeader(alias);
+      if (["勘定科目", "税区分", "金額", "番号", "no"].includes(needle)) continue;
+      const partial = normalized.find(h => h.norm.includes(needle) || needle.includes(h.norm));
+      if (partial) return partial.raw;
+    }
+    return "";
+  }
+
+  function get(row, header) {
+    return header ? String(row[header] || "").trim() : "";
+  }
+
+  function normalizeHeader(value) {
+    return String(value || "")
+      .replace(/^\uFEFF/, "")
+      .normalize("NFKC")
+      .replace(/\s+/g, "")
+      .replace(/[.．]/g, "")
+      .toLowerCase();
+  }
+
+  function normalizeValue(value) {
+    return String(value || "")
+      .normalize("NFKC")
+      .toLowerCase()
+      .replace(/\s+/g, "")
+      .replace(/[‐-―ー－]/g, "-")
+      .trim();
+  }
+
+  function normalizeDate(value) {
+    const raw = String(value || "").trim();
+    if (!raw) return "";
+    const era = raw.normalize("NFKC").match(/^(令和|平成|昭和)(\d{1,2}|元)年(\d{1,2})月(\d{1,2})日$/);
+    if (era) {
+      const eraYear = era[2] === "元" ? 1 : Number(era[2]);
+      const base = era[1] === "令和" ? 2018 : era[1] === "平成" ? 1988 : 1925;
+      const year = base + eraYear;
+      return `${year}/${String(Number(era[3])).padStart(2, "0")}/${String(Number(era[4])).padStart(2, "0")}`;
+    }
+    if (/^\d{5}$/.test(raw)) {
+      const base = new Date(Date.UTC(1899, 11, 30));
+      base.setUTCDate(base.getUTCDate() + Number(raw));
+      return toDateString(base);
+    }
+    const s = raw.normalize("NFKC")
+      .replace(/[年月.]/g, "/")
+      .replace(/日/g, "")
+      .replace(/-/g, "/");
+    const m = s.match(/^(\d{2,4})\/(\d{1,2})\/(\d{1,2})$/);
+    if (!m) return raw;
+    let year = Number(m[1]);
+    if (year < 100) year += 2000;
+    const month = Number(m[2]);
+    const day = Number(m[3]);
+    if (!year || month < 1 || month > 12 || day < 1 || day > 31) return raw;
+    return `${year}/${String(month).padStart(2, "0")}/${String(day).padStart(2, "0")}`;
+  }
+
+  function toDateString(date) {
+    return `${date.getUTCFullYear()}/${String(date.getUTCMonth() + 1).padStart(2, "0")}/${String(date.getUTCDate()).padStart(2, "0")}`;
+  }
+
+  function parseAmount(value) {
+    const raw = String(value || "").trim();
+    if (!raw) return 0;
+    const negative = /^\(.*\)$/.test(raw) || raw.includes("△");
+    const cleaned = raw
+      .replace(/[,\s円￥¥]/g, "")
+      .replace(/[△()]/g, "")
+      .normalize("NFKC");
+    const n = Number(cleaned);
+    if (!Number.isFinite(n)) return 0;
+    return negative ? -Math.round(n) : Math.round(n);
+  }
+
+  function compareEntry(a, b) {
+    return String(a.date).localeCompare(String(b.date))
+      || a.amount - b.amount
+      || String(a.fileName).localeCompare(String(b.fileName))
+      || Number(a.csvRow) - Number(b.csvRow)
+      || String(a.txNo).localeCompare(String(b.txNo));
+  }
+
+  function renderDeleteRows() {
+    const q = normalizeValue(document.getElementById("deleteSearch").value);
+    const data = state.deleteRows.filter(row => {
+      const hay = normalizeValue([row.priority, row.reason, row.paymentKind, row.desc, row.txNo, row.debitAccount, row.creditAccount, row.fileName].join(" "));
+      return hay.includes(q);
+    });
+    document.getElementById("deleteBody").innerHTML = data.length ? data.map(row => `
+      <tr>
+        <td class="tc">${priorityBadge(row)}</td>
+        <td class="tc"><span class="badge badge-del">${escapeHtml(row.action)}</span></td>
+        <td class="tc">${row.groupNo}</td>
+        <td class="tc">${formatBadge(row.format)}</td>
+        <td>${escapeHtml(row.fileName)}</td>
+        <td class="tc">${row.csvRow}</td>
+        <td>${escapeHtml(row.txNo)}</td>
+        <td class="tc">${escapeHtml(row.date)}</td>
+        <td class="tc">${escapeHtml(row.paymentKind)}</td>
+        <td>${escapeHtml(joinAccount(row.debitAccount, row.debitSub))}</td>
+        <td>${escapeHtml(joinAccount(row.creditAccount, row.creditSub))}</td>
+        <td class="desc" title="${escapeHtml(row.desc)}">${escapeHtml(row.desc)}</td>
+        <td class="tr">¥${formatNumber(row.amount)}</td>
+        <td>${escapeHtml(row.tax)}</td>
+        <td class="tc">${row.groupCount}</td>
+        <td class="desc" title="${escapeHtml(row.reason)}">${escapeHtml(row.reason)}</td>
+      </tr>
+    `).join("") : emptyRow(16);
+  }
+
+  function renderGroupRows() {
+    const q = normalizeValue(document.getElementById("groupSearch").value);
+    const data = state.groupRows.filter(row => {
+      const hay = normalizeValue([row.priority, row.reason, row.paymentKinds, row.desc, row.debitAccount, row.creditAccount, row.txNos].join(" "));
+      return hay.includes(q);
+    });
+    document.getElementById("groupBody").innerHTML = data.length ? data.map(row => `
+      <tr>
+        <td class="tc">${priorityBadge(row)}</td>
+        <td class="tc">${row.groupNo}</td>
+        <td class="tc">${escapeHtml(row.date)}</td>
+        <td class="tr">¥${formatNumber(row.amount)}</td>
+        <td class="tc">${row.count}</td>
+        <td class="tc">${row.deleteCount}</td>
+        <td class="tr">¥${formatNumber(row.deleteAmount)}</td>
+        <td class="tc">${escapeHtml(row.paymentKinds)}</td>
+        <td>${escapeHtml(row.debitAccount)}</td>
+        <td>${escapeHtml(row.creditAccount)}</td>
+        <td class="desc" title="${escapeHtml(row.desc)}">${escapeHtml(row.desc)}</td>
+        <td class="desc" title="${escapeHtml(row.reason)}">${escapeHtml(row.reason)}</td>
+        <td>${escapeHtml(row.txNos)}</td>
+      </tr>
+    `).join("") : emptyRow(13);
+  }
+
+  function renderFileStats() {
+    document.getElementById("fileBody").innerHTML = state.fileStats.length ? state.fileStats.map(stat => `
+      <tr>
+        <td>${escapeHtml(stat.fileName)}</td>
+        <td class="tc">${formatBadge(stat.format)}</td>
+        <td class="tr">${formatNumber(stat.rowCount)}</td>
+        <td class="tr">${formatNumber(stat.targetCount)}</td>
+        <td>${escapeHtml(stat.present || "-")}</td>
+        <td>${escapeHtml(stat.missing || "-")}</td>
+      </tr>
+    `).join("") : emptyRow(6);
+  }
+
+  function switchTab(tab) {
+    document.querySelectorAll(".tab").forEach(btn => btn.classList.toggle("active", btn.dataset.tab === tab));
+    document.getElementById("tabDelete").classList.toggle("hidden", tab !== "delete");
+    document.getElementById("tabGroup").classList.toggle("hidden", tab !== "group");
+    document.getElementById("tabFile").classList.toggle("hidden", tab !== "file");
+  }
+
+  function exportCSV(type) {
+    const rows = type === "group" ? state.groupRows : state.deleteRows;
+    if (!rows.length) {
+      alert("出力できるデータがありません。");
+      return;
+    }
+    const data = type === "group" ? buildGroupCsv(rows) : buildDeleteCsv(rows);
+    const blob = new Blob(["\uFEFF" + toCsv(data)], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${type === "group" ? "重複グループ" : "削除候補"}_${todayText()}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  }
+
+  function buildDeleteCsv(rows) {
+    const header = ["優先度", "処理", "理由", "グループ", "形式", "ファイル", "CSV行", "取引No", "日付", "支払方法", "借方科目", "借方補助", "貸方科目", "貸方補助", "摘要", "金額", "税区分", "重複数"];
+    return [header, ...rows.map(row => [
+      row.priority, row.action, row.reason, row.groupNo, row.format, row.fileName, row.csvRow, row.txNo, row.date, row.paymentKind,
+      row.debitAccount, row.debitSub, row.creditAccount, row.creditSub, row.desc, row.amount, row.tax, row.groupCount
+    ])];
+  }
+
+  function buildGroupCsv(rows) {
+    const header = ["優先度", "理由", "グループ", "日付", "金額", "重複数", "削除候補", "削除候補合計", "支払方法", "借方科目", "貸方科目", "摘要", "取引No一覧"];
+    return [header, ...rows.map(row => [
+      row.priority, row.reason, row.groupNo, row.date, row.amount, row.count, row.deleteCount, row.deleteAmount,
+      row.paymentKinds, row.debitAccount, row.creditAccount, row.desc, row.txNos
+    ])];
+  }
+
+  function toCsv(rows) {
+    return rows.map(row => row.map(value => `"${String(value ?? "").replace(/"/g, '""')}"`).join(",")).join("\r\n");
+  }
+
+  function showStatus(message, type) {
+    const el = document.getElementById("status");
+    el.textContent = message;
+    el.className = "status" + (type ? ` ${type}` : "");
+  }
+
+  function setText(id, value) {
+    document.getElementById(id).textContent = value;
+  }
+
+  function formatNumber(value) {
+    return Number(value || 0).toLocaleString("ja-JP");
+  }
+
+  function formatBadge(format) {
+    const cls = format.includes("弥生") ? "badge-yayoi" : format.includes("マネーフォワード") ? "badge-mf" : "badge-generic";
+    return `<span class="badge ${cls}">${escapeHtml(format)}</span>`;
+  }
+
+  function priorityBadge(row) {
+    const cls = row.priorityClass === "strong" ? "badge-strong" : row.priorityClass === "low" ? "badge-low" : "badge-review";
+    return `<span class="badge ${cls}">${escapeHtml(row.priority || "要確認")}</span>`;
+  }
+
+  function joinAccount(account, sub) {
+    return [account, sub].filter(Boolean).join(" / ");
+  }
+
+  function escapeHtml(value) {
+    return String(value ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  function emptyRow(cols) {
+    return `<tr><td colspan="${cols}" class="tc" style="padding:22px;color:#667085">該当なし</td></tr>`;
+  }
+
+  function todayText() {
+    const d = new Date();
+    return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`;
+  }
+  </script>
+</body>
+</html>
